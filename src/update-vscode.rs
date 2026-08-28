@@ -60,11 +60,33 @@ fn execute_install(filename: &str) {
     println!("VSCode installed successfully!");
 }
 
-fn download_vscode()->String {
-    let filename = String::from("/tmp/vscode.deb");
-    let mut response = reqwest::blocking::get(DOWNLOAD_URL).expect("Failed to download VSCode");
-    let mut out = std::fs::File::create(&filename).expect("Failed to create file");
-    std::io::copy(&mut response, &mut out).expect("Failed to copy content");
-    println!("VSCode downloaded successfully!");
-    filename
+fn download_vscode() -> String {
+    let client = reqwest::blocking::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("Failed to build client");
+
+    let response = client.get(DOWNLOAD_URL)
+        .send()
+        .expect("Failed to request");
+
+    let location = response.headers()
+        .get("location")
+        .expect("No location header")
+        .to_str()
+        .expect("Invalid location")
+        .to_string();
+
+    let filename = location.rsplit('/').next().unwrap_or("code.deb");
+    let filepath = format!("/tmp/{}", filename);
+
+    let mut response = reqwest::blocking::get(&location)
+        .expect("Failed to download");
+    let mut out = std::fs::File::create(&filepath)
+        .expect("Failed to create file");
+    std::io::copy(&mut response, &mut out)
+        .expect("Failed to copy content");
+
+    println!("Downloaded: {}", filename);
+    filepath
 }
